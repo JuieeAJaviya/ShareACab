@@ -147,7 +147,7 @@ class HomeContentScreen extends StatelessWidget {
               ),
             ),
             Text(
-              'Rishi!',
+              'User!',
               style: TextStyle(
                 fontSize: 28,
                 color: Color(0xFF00B4D8),

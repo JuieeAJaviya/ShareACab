@@ -10,6 +10,28 @@ class MyRidesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = _auth.currentUser;
 
+    if (user == null) {
+      return Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          elevation: 0,
+          automaticallyImplyLeading: false,
+          title: Text(
+            'My Rides',
+            style: TextStyle(
+              color: Colors.black,
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        body: Center(
+          child: Text('Please sign in to view your rides'),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -28,10 +50,34 @@ class MyRidesScreen extends StatelessWidget {
       body: StreamBuilder<QuerySnapshot>(
         stream: _firestore
             .collection('rides')
-            .where('driverId', isEqualTo: user?.uid)
-            .orderBy('createdAt', descending: true)
+            .where('driverId', isEqualTo: user.uid)
             .snapshots(),
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.error_outline, size: 80, color: Colors.red[300]),
+                  SizedBox(height: 16),
+                  Text(
+                    'Error loading rides',
+                    style: TextStyle(fontSize: 18, color: Colors.red[600]),
+                  ),
+                  SizedBox(height: 8),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 32),
+                    child: Text(
+                      '${snapshot.error}',
+                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+
           if (snapshot.connectionState == ConnectionState.waiting) {
             return Center(child: CircularProgressIndicator());
           }
@@ -52,11 +98,20 @@ class MyRidesScreen extends StatelessWidget {
             );
           }
 
+          // Sort manually by createdAt
+          var rides = snapshot.data!.docs;
+          rides.sort((a, b) {
+            var aTime = a['createdAt'] as Timestamp?;
+            var bTime = b['createdAt'] as Timestamp?;
+            if (aTime == null || bTime == null) return 0;
+            return bTime.compareTo(aTime);
+          });
+
           return ListView.builder(
             padding: EdgeInsets.all(16),
-            itemCount: snapshot.data!.docs.length,
+            itemCount: rides.length,
             itemBuilder: (context, index) {
-              var ride = snapshot.data!.docs[index];
+              var ride = rides[index];
               return _buildRideCard(ride);
             },
           );
@@ -95,11 +150,11 @@ class MyRidesScreen extends StatelessWidget {
               children: [
                 Icon(Icons.calendar_today, color: Colors.grey, size: 16),
                 SizedBox(width: 8),
-                Text(ride['date'], style: TextStyle(color: Colors.grey[700])),
+                Text(ride['date'] ?? 'N/A', style: TextStyle(color: Colors.grey[700])),
                 SizedBox(width: 16),
                 Icon(Icons.access_time, color: Colors.grey, size: 16),
                 SizedBox(width: 8),
-                Text(ride['time'], style: TextStyle(color: Colors.grey[700])),
+                Text(ride['time'] ?? 'N/A', style: TextStyle(color: Colors.grey[700])),
               ],
             ),
             SizedBox(height: 12),
@@ -111,7 +166,7 @@ class MyRidesScreen extends StatelessWidget {
                     Icon(Icons.event_seat, color: Colors.grey, size: 16),
                     SizedBox(width: 8),
                     Text(
-                      '${ride['availableSeats']} seats left',
+                      '${ride['availableSeats'] ?? 0} seats left',
                       style: TextStyle(color: Colors.grey[700]),
                     ),
                   ],
@@ -125,7 +180,7 @@ class MyRidesScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    ride['status'].toString().toUpperCase(),
+                    (ride['status'] ?? 'unknown').toString().toUpperCase(),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,

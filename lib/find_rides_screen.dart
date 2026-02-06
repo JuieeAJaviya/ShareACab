@@ -29,9 +29,30 @@ class FindRidesScreen extends StatelessWidget {
         stream: _firestore
             .collection('rides')
             .where('status', isEqualTo: 'active')
-            .orderBy('createdAt', descending: true)
             .snapshots(),
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.error_outline, size: 80, color: Colors.red[300]),
+                  SizedBox(height: 16),
+                  Text(
+                    'Error loading rides',
+                    style: TextStyle(fontSize: 18, color: Colors.red[600]),
+                  ),
+                  SizedBox(height: 8),
+                  Text(
+                    '${snapshot.error}',
+                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            );
+          }
+
           if (snapshot.connectionState == ConnectionState.waiting) {
             return Center(child: CircularProgressIndicator());
           }
@@ -52,11 +73,20 @@ class FindRidesScreen extends StatelessWidget {
             );
           }
 
+          // Sort manually by createdAt
+          var rides = snapshot.data!.docs;
+          rides.sort((a, b) {
+            var aTime = a['createdAt'] as Timestamp?;
+            var bTime = b['createdAt'] as Timestamp?;
+            if (aTime == null || bTime == null) return 0;
+            return bTime.compareTo(aTime);
+          });
+
           return ListView.builder(
             padding: EdgeInsets.all(16),
-            itemCount: snapshot.data!.docs.length,
+            itemCount: rides.length,
             itemBuilder: (context, index) {
-              var ride = snapshot.data!.docs[index];
+              var ride = rides[index];
               return _buildRideCard(context, ride);
             },
           );
@@ -105,11 +135,11 @@ class FindRidesScreen extends StatelessWidget {
                 children: [
                   Icon(Icons.calendar_today, color: Colors.grey, size: 16),
                   SizedBox(width: 8),
-                  Text(ride['date'], style: TextStyle(color: Colors.grey[700])),
+                  Text(ride['date'] ?? 'N/A', style: TextStyle(color: Colors.grey[700])),
                   SizedBox(width: 16),
                   Icon(Icons.access_time, color: Colors.grey, size: 16),
                   SizedBox(width: 8),
-                  Text(ride['time'], style: TextStyle(color: Colors.grey[700])),
+                  Text(ride['time'] ?? 'N/A', style: TextStyle(color: Colors.grey[700])),
                 ],
               ),
               SizedBox(height: 12),
@@ -121,13 +151,13 @@ class FindRidesScreen extends StatelessWidget {
                       Icon(Icons.event_seat, color: Colors.grey, size: 16),
                       SizedBox(width: 8),
                       Text(
-                        '${ride['availableSeats']} seats',
+                        '${ride['availableSeats'] ?? 0} seats',
                         style: TextStyle(color: Colors.grey[700]),
                       ),
                     ],
                   ),
                   Text(
-                    '₹${ride['pricePerSeat']}',
+                    '₹${ride['pricePerSeat'] ?? 0}',
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
